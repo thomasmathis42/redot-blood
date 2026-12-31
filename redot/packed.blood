@@ -1,0 +1,109 @@
+namespace redot
+
+pub fn PackedByteArray.from_slice(values: [u8]) -> PackedByteArray needs { Engine } {
+    let words: [u64; 2] = [0, 0]
+    Core.packed_byte_from_slice(mut words, values)
+    PackedByteArray { words }
+}
+
+pub fn PackedByteArray.to_vec(packed: PackedByteArray) -> Vec<u8> needs { Engine } {
+    let values = Vec.filled<u8>(packed.size().to_u64(), 0)
+    Core.packed_byte_read(packed.words, mut values)
+    values
+}
+
+pub fn PackedInt32Array.from_slice(values: [i32]) -> PackedInt32Array needs { Engine } {
+    let words: [u64; 2] = [0, 0]
+    Core.packed_int32_from_slice(mut words, values)
+    PackedInt32Array { words }
+}
+
+pub fn PackedInt32Array.to_vec(packed: PackedInt32Array) -> Vec<i32> needs { Engine } {
+    let values = Vec.filled<i32>(packed.size().to_u64(), 0)
+    Core.packed_int32_read(packed.words, mut values)
+    values
+}
+
+pub fn PackedInt64Array.from_slice(values: [i64]) -> PackedInt64Array needs { Engine } {
+    let words: [u64; 2] = [0, 0]
+    Core.packed_int64_from_slice(mut words, values)
+    PackedInt64Array { words }
+}
+
+pub fn PackedInt64Array.to_vec(packed: PackedInt64Array) -> Vec<i64> needs { Engine } {
+    let values = Vec.filled<i64>(packed.size().to_u64(), 0)
+    Core.packed_int64_read(packed.words, mut values)
+    values
+}
+
+pub fn PackedFloat32Array.from_slice(values: [f32]) -> PackedFloat32Array needs { Engine } {
+    let words: [u64; 2] = [0, 0]
+    Core.packed_float32_from_slice(mut words, values)
+    PackedFloat32Array { words }
+}
+
+pub fn PackedFloat32Array.to_vec(packed: PackedFloat32Array) -> Vec<f32> needs { Engine } {
+    let values = Vec.filled<f32>(packed.size().to_u64(), 0.0)
+    Core.packed_float32_read(packed.words, mut values)
+    values
+}
+
+pub fn PackedFloat64Array.from_slice(values: [f64]) -> PackedFloat64Array needs { Engine } {
+    let words: [u64; 2] = [0, 0]
+    Core.packed_float64_from_slice(mut words, values)
+    PackedFloat64Array { words }
+}
+
+pub fn PackedFloat64Array.to_vec(packed: PackedFloat64Array) -> Vec<f64> needs { Engine } {
+    let values = Vec.filled<f64>(packed.size().to_u64(), 0.0)
+    Core.packed_float64_read(packed.words, mut values)
+    values
+}
+
+pub fn PackedVector2Array.from_slice(values: [Vector2]) -> PackedVector2Array needs { Engine } {
+    let words: [u64; 2] = [0, 0]
+    Core.packed_vector2_from_slice(mut words, values)
+    PackedVector2Array { words }
+}
+
+pub fn PackedVector2Array.to_vec(packed: PackedVector2Array) -> Vec<Vector2> needs { Engine } {
+    let values = Vec.filled<Vector2>(packed.size().to_u64(), Vector2 { x: 0.0, y: 0.0 })
+    Core.packed_vector2_read(packed.words, mut values)
+    values
+}
+
+pub fn PackedVector3Array.from_slice(values: [Vector3]) -> PackedVector3Array needs { Engine } {
+    let words: [u64; 2] = [0, 0]
+    Core.packed_vector3_from_slice(mut words, values)
+    PackedVector3Array { words }
+}
+
+pub fn PackedVector3Array.to_vec(packed: PackedVector3Array) -> Vec<Vector3> needs { Engine } {
+    let values = Vec.filled<Vector3>(packed.size().to_u64(), Vector3 { x: 0.0, y: 0.0, z: 0.0 })
+    Core.packed_vector3_read(packed.words, mut values)
+    values
+}
+
+pub fn PackedVector4Array.from_slice(values: [Vector4]) -> PackedVector4Array needs { Engine } {
+    let words: [u64; 2] = [0, 0]
+    Core.packed_vector4_from_slice(mut words, values)
+    PackedVector4Array { words }
+}
+
+pub fn PackedVector4Array.to_vec(packed: PackedVector4Array) -> Vec<Vector4> needs { Engine } {
+    let values = Vec.filled<Vector4>(packed.size().to_u64(), Vector4 { x: 0.0, y: 0.0, z: 0.0, w: 0.0 })
+    Core.packed_vector4_read(packed.words, mut values)
+    values
+}
+
+pub fn PackedColorArray.from_slice(values: [Color]) -> PackedColorArray needs { Engine } {
+    let words: [u64; 2] = [0, 0]
+    Core.packed_color_from_slice(mut words, values)
+    PackedColorArray { words }
+}
+
+pub fn PackedColorArray.to_vec(packed: PackedColorArray) -> Vec<Color> needs { Engine } {
+    let values = Vec.filled<Color>(packed.size().to_u64(), Color { r: 0.0, g: 0.0, b: 0.0, a: 0.0 })
+    Core.packed_color_read(packed.words, mut values)
+    values
+}

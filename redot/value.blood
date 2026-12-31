@@ -1,0 +1,293 @@
+namespace redot
+
+pub enum Value {
+    Words([u64; 8])
+    Text(str)
+}
+
+pub trait Convert {
+    fn kind() -> u32;
+    fn is_text() -> bool { false }
+    fn from_value(move value: Value) -> Self;
+    fn into_value(move value: Self) -> Value;
+}
+
+pub trait Argument {
+    fn argument_kind() -> u32;
+    fn argument_value(value: Self) -> Value;
+}
+
+pub trait Text {
+    fn text_kind() -> u32;
+    fn text_value(value: Self) -> Value;
+}
+
+@derive(Copy, Eq)
+pub struct Nil {}
+
+priv fn value_words(value: Value) -> [u64; 8] {
+    match value {
+        .Words(words) => words
+        .Text(_) => [0, 0, 0, 0, 0, 0, 0, 0]
+    }
+}
+
+impl Convert for Nil {
+    fn kind() -> u32 { TYPE_NIL }
+    fn from_value(move value: Value) -> Nil { Nil {} }
+    fn into_value(move value: Nil) -> Value { .Words([0, 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Convert for bool {
+    fn kind() -> u32 { TYPE_BOOL }
+    fn from_value(move value: Value) -> bool { value_words(value)[0] != 0 }
+    fn into_value(move value: bool) -> Value { .Words([if value { 1 } else { 0 }, 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Convert for i64 {
+    fn kind() -> u32 { TYPE_INT }
+    fn from_value(move value: Value) -> i64 { value_words(value)[0].to_i64() }
+    fn into_value(move value: i64) -> Value { .Words([value.to_u64(), 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Convert for f64 {
+    fn kind() -> u32 { TYPE_FLOAT }
+    fn from_value(move value: Value) -> f64 { std.f64.from_bits(value_words(value)[0]) }
+    fn into_value(move value: f64) -> Value { .Words([value.to_bits(), 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Convert for str {
+    fn kind() -> u32 { TYPE_STRING }
+    fn is_text() -> bool { true }
+    fn from_value(move value: Value) -> str {
+        match move value {
+            .Words(_) => ""
+            .Text(text) => text
+        }
+    }
+    fn into_value(move value: str) -> Value { .Text(move value) }
+}
+
+impl Argument for Nil {
+    fn argument_kind() -> u32 { TYPE_NIL }
+    fn argument_value(value: Nil) -> Value { .Words([0, 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Argument for bool {
+    fn argument_kind() -> u32 { TYPE_BOOL }
+    fn argument_value(value: bool) -> Value { .Words([if value { 1 } else { 0 }, 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Argument for i64 {
+    fn argument_kind() -> u32 { TYPE_INT }
+    fn argument_value(value: i64) -> Value { .Words([value.to_u64(), 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Argument for f64 {
+    fn argument_kind() -> u32 { TYPE_FLOAT }
+    fn argument_value(value: f64) -> Value { .Words([value.to_bits(), 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Argument for str {
+    fn argument_kind() -> u32 { TYPE_STRING }
+    fn argument_value(value: str) -> Value { .Text(value.clone()) }
+}
+
+impl Argument for Object {
+    fn argument_kind() -> u32 { TYPE_OBJECT }
+    fn argument_value(value: Object) -> Value { .Words([value.pointer(), 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Text for str {
+    fn text_kind() -> u32 { TYPE_STRING }
+    fn text_value(value: str) -> Value { .Text(value.clone()) }
+}
+
+impl Text for GString {
+    fn text_kind() -> u32 { TYPE_STRING }
+    fn text_value(value: GString) -> Value { .Words([value.words[0], 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Text for StringName {
+    fn text_kind() -> u32 { TYPE_STRING_NAME }
+    fn text_value(value: StringName) -> Value { .Words([value.words[0], 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+impl Text for NodePath {
+    fn text_kind() -> u32 { TYPE_NODE_PATH }
+    fn text_value(value: NodePath) -> Value { .Words([value.words[0], 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+pub struct Arg {
+    priv kind: u32
+    priv value: Value
+}
+
+pub fn arg<T: ?Discard + Argument>(value: T) -> Arg {
+    Arg { kind: T.argument_kind(), value: T.argument_value(value) }
+}
+
+priv linear struct Held {
+    kind: u32
+    is_owned: bool
+    words: [u64; 3]
+}
+
+priv fn drop_held(move held: Held) needs { Engine } {
+    let Held { kind, is_owned, words } = move held
+    if is_owned { Core.destroy(kind, mut words) }
+}
+
+priv fn hold_value(kind: u32, value: Value) -> Held needs { Engine } {
+    let words: [u64; 3] = [0, 0, 0]
+    match value {
+        .Words(source) => {
+            if kind == TYPE_VARIANT {
+                return Held { kind, is_owned: false, words: [source[0], source[1], source[2]] }
+            }
+            let copied = source
+            Core.variant_from_type(kind, mut words, mut copied)
+        }
+        .Text(text) => {
+            let GString { words: source } = GString.from_str(text)
+            Core.variant_from_type(TYPE_STRING, mut words, mut source)
+            Core.destroy(TYPE_STRING, mut source)
+        }
+    }
+    Held { kind: TYPE_VARIANT, is_owned: true, words }
+}
+
+priv fn hold_variant<T: ?Discard + Argument>(value: T) -> Held needs { Engine } {
+    hold_value(T.argument_kind(), T.argument_value(value))
+}
+
+priv fn hold_text<T: ?Discard + Text>(kind: u32, text: T) -> Held needs { Engine } {
+    let value = T.text_value(text)
+    let is_owned = T.text_kind() != kind || value is .Text(_)
+    let words: [u64; 3] = [0, 0, 0]
+    if !is_owned { return Held { kind, is_owned, words: [value_words(value)[0], 0, 0] } }
+    if value is .Text(source) {
+        if kind == TYPE_STRING {
+            let GString { words: created } = GString.from_str(source)
+            return Held { kind, is_owned, words: [created[0], 0, 0] }
+        }
+        if kind == TYPE_STRING_NAME {
+            let StringName { words: created } = StringName.from_str(source)
+            return Held { kind, is_owned, words: [created[0], 0, 0] }
+        }
+    }
+    let held = hold_value(T.text_kind(), value)
+    Core.type_from_variant(kind, mut words, held.words)
+    drop_held(move held)
+    Held { kind, is_owned, words }
+}
+
+priv fn variant_list(args: [Arg]) -> Vec<u64> needs { Engine } {
+    let variants = Vec.with_capacity<u64>(args.len() * 3)
+    for item in args {
+        let words: [u64; 3] = [0, 0, 0]
+        let held = hold_value(item.kind, item.value)
+        Core.copy(TYPE_VARIANT, mut words, held.words)
+        drop_held(move held)
+        for word in words { variants.push(word) }
+    }
+    variants
+}
+
+priv fn drop_variants(move variants: Vec<u64>) needs { Engine } {
+    for index in 0..variants.len() / 3 {
+        let words: [u64; 3] = [variants[index * 3], variants[index * 3 + 1], variants[index * 3 + 2]]
+        Core.destroy(TYPE_VARIANT, mut words)
+    }
+}
+
+priv fn evaluate<A: ?Discard + Argument, B: ?Discard + Argument>(code: u32, left: A, right: B) -> Variant needs { Engine } {
+    let first = hold_variant(left)
+    defer drop_held(move first)
+    let second = hold_variant(right)
+    defer drop_held(move second)
+    let words: [u64; 3] = [0, 0, 0]
+    let valid: [u8; 1] = [0]
+    Interface.variant_evaluate(code, first.words, second.words, mut words, mut valid)
+    if valid[0] == 0 {
+        Interface.print_error(c"Redot cannot evaluate this operator with these values", c"evaluate", c"value.blood", 0, 0)
+        Core.destroy(TYPE_VARIANT, mut words)
+        return Variant { words: [0, 0, 0] }
+    }
+    Variant { words }
+}
+
+priv fn take_words<T: ?Discard + Convert>(words: [u64; 8]) -> T needs { Engine } {
+    if !T.is_text() { return T.from_value(.Words(words)) }
+    let source = GString { words: [words[0]] }
+    let text = source.to_str()
+    source.release()
+    T.from_value(.Text(move text))
+}
+
+priv fn into_words<T: ?Discard + Convert>(move value: T) -> [u64; 8] needs { Engine } {
+    match move T.into_value(move value) {
+        .Words(words) => words
+        .Text(text) => {
+            let GString { words } = GString.from_str(text)
+            [words[0], 0, 0, 0, 0, 0, 0, 0]
+        }
+    }
+}
+
+priv fn drop_value<T: ?Discard + Convert>(move value: T) needs { Engine } {
+    match move T.into_value(move value) {
+        .Words(words) => Core.destroy(T.kind(), mut words)
+        .Text(_) => ()
+    }
+}
+
+pub fn GString.from_str(text: str) -> GString needs { Engine } {
+    let words: [u64; 1] = [0]
+    let _ = Interface.string_new_with_utf8_chars_and_len2(mut words, text, text.len().to_i64())
+    GString { words }
+}
+
+pub fn GString.to_str(value: GString) -> str needs { Engine } {
+    let probe: Vec<u8> = []
+    let length = Interface.string_to_utf8_chars(value.words, mut probe, 0)
+    let bytes = Vec.filled<u8>(length.to_u64(), 0)
+    let _ = Interface.string_to_utf8_chars(value.words, mut bytes, length)
+    std.text.from_utf8_lossy(bytes)
+}
+
+pub fn GString.into_str(move value: GString) -> str needs { Engine } {
+    let text = value.to_str()
+    value.release()
+    text
+}
+
+pub fn StringName.from_str(text: str) -> StringName needs { Engine } {
+    let words: [u64; 1] = [0]
+    Interface.string_name_new_with_utf8_chars_and_len(mut words, text, text.len().to_i64())
+    StringName { words }
+}
+
+pub fn Variant.from<T: ?Discard + Convert>(move value: T) -> Variant needs { Engine } {
+    let source = into_words(move value)
+    let words: [u64; 3] = [0, 0, 0]
+    Core.variant_from_type(T.kind(), mut words, mut source)
+    Core.destroy(T.kind(), mut source)
+    Variant { words }
+}
+
+pub fn Variant.to<T: ?Discard + Convert>(variant: Variant) -> T needs { Engine } {
+    let words: [u64; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    Core.type_from_variant(T.kind(), mut words, variant.words)
+    take_words<T>(words)
+}
+
+pub fn Variant.into<T: ?Discard + Convert>(move variant: Variant) -> T needs { Engine } {
+    let value = variant.to<T>()
+    variant.release()
+    value
+}
+
+pub fn Variant.type_code(variant: Variant) -> u32 needs { Engine } {
+    Interface.variant_get_type(variant.words)
+}

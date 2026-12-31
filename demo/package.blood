@@ -1,0 +1,9 @@
+Package {
+    name: "demo"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "redot", source: .Path { path: "../redot" }, allow_ffi: true }
+        Dep { name: "redot_classes", source: .Path { path: "../classes" }, allow_ffi: true }
+    ]
+    ffi: Ffi { symbols: ["redot_blood_init"] }
+}

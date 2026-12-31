@@ -1,0 +1,37 @@
+namespace demo
+
+pub struct BloodProbe {}
+
+const PROBE: std.hot.BoxKey<BloodProbe> = redot.key<BloodProbe>()
+
+fn BloodProbe.add(mut probe: BloodProbe, a: i64, b: i64) -> i64 { a + b }
+
+fn BloodProbe.greet(mut probe: BloodProbe, name: str) -> str { "hello $name" }
+
+fn BloodProbe.item(mut probe: BloodProbe, index: i64) -> i64 {
+    let items: Vec<i64> = [10, 20]
+    items[index.to_u64()]
+}
+
+@export("redot_blood_init")
+pub fn init(get_proc_address: u64, handle: u64, initialization: u64) -> u8 needs { redot.Engine } {
+    redot.run(get_proc_address, handle, initialization) { library =>
+        library.class("BloodProbe", "RefCounted", { => BloodProbe {} }) { class =>
+            class.key(PROBE)
+            class.method2("add", "a", "b", BloodProbe.add)
+            class.method1("greet", "name", BloodProbe.greet)
+            class.method1("item", "index", BloodProbe.item)
+        }
+        describe_check(mut library)
+        describe_swarm(mut library)
+        describe_rover(mut library)
+        describe_scout(mut library)
+        describe_route(mut library)
+        describe_texture(mut library)
+        describe_doom(mut library)
+        library.startup() {
+            redot.print("Blood says hello")
+            redot.print("sin(0.5) = ${redot.sin(0.5)}")
+        }
+    }
+}

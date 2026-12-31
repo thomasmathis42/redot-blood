@@ -1,0 +1,10 @@
+{
+  "engine": "26.2.stable.official.4f5b14aba",
+  "godot_api": "4.5.2",
+  "precision": "single",
+  "blood": "0.0.23",
+  "sha256": {
+    "extension_api.json": "177e7796166929b2193c9cce2fd32f59601a0147d0d1e7fe904b94e8f69f6577",
+    "gdextension_interface.h": "4cd695e86b92e2bf4e60bbe19ce137faf41205da1cf94f29e069afec0f7bf320"
+  }
+}

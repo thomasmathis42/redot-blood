@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[node name="Main" type="Node2D"]
+
+[node name="Swarm" type="Swarm" parent="."]
+position = Vector2(576, 324)

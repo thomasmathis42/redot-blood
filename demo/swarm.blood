@@ -1,0 +1,48 @@
+namespace demo
+
+pub struct Swarm {
+    body: redot.Node2D
+    count: i64
+    radius: f64
+    elapsed: f64
+}
+
+const SWARM: std.hot.BoxKey<Swarm> = redot.key<Swarm>()
+
+fn Swarm.new() -> Swarm needs { redot.Engine } {
+    Swarm {
+        body: redot.Node2D.from_address(redot.this().pointer())
+        count: 160
+        radius: 220.0
+        elapsed: 0.0
+    }
+}
+
+fn Swarm.process(mut swarm: Swarm, delta: f64) needs { redot.Engine } {
+    swarm.elapsed += delta
+    swarm.body.as_canvas_item().queue_redraw()
+}
+
+fn Swarm.draw(mut swarm: Swarm) needs { redot.Engine } {
+    let canvas = swarm.body.as_canvas_item()
+    let index = 0
+    while index < swarm.count {
+        let part = index.to_f64() / swarm.count.to_f64()
+        let angle = part * 6.283185307179586 + swarm.elapsed * 0.4
+        let reach = swarm.radius * (0.65 + 0.35 * redot.sin(part * 31.41592653589793 + swarm.elapsed * 2.0))
+        let place = redot.Vector2 { x: (redot.cos(angle) * reach).to_f32(), y: (redot.sin(angle) * reach).to_f32() }
+        let tint = redot.Color { r: 0.85, g: (part * 0.5).to_f32(), b: (0.2 + part * 0.6).to_f32(), a: 1.0 }
+        canvas.draw_circle(place, 5.0, tint)
+        index += 1
+    }
+}
+
+fn describe_swarm(mut library: redot.Library) needs { redot.Engine } {
+    library.class("Swarm", "Node2D", Swarm.new) { class =>
+        class.key(SWARM)
+        redot.Node.on_process(mut class, Swarm.process)
+        redot.CanvasItem.on_draw(mut class, Swarm.draw)
+        class.property_hinted("count", redot.PROPERTY_HINT_RANGE, "1,1000,1", { swarm => swarm.count }, { swarm, value => swarm.count = value })
+        class.property("radius", { swarm => swarm.radius }, { swarm, value => swarm.radius = value })
+    }
+}

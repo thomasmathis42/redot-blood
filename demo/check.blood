@@ -1,0 +1,19 @@
+namespace demo
+
+pub struct BloodCheck {}
+
+fn BloodCheck.resolve(mut check: BloodCheck, kind: str, owner: str, name: str, hash: i64) -> bool needs { redot.Engine } {
+    if kind == "utility" { return redot.find_utility_function(name, hash) != 0 }
+    redot.find_class_method(owner, name, hash) != 0
+}
+
+fn BloodCheck.redot_only(mut check: BloodCheck, x: f64) -> f64 needs { redot.Engine } {
+    redot.sigmoid(x) + redot.remap_default(5.0, 0.0, 10.0, 0.0, 100.0, 0.0)
+}
+
+fn describe_check(mut library: redot.Library) needs { redot.Engine } {
+    library.class("BloodCheck", "RefCounted", { => BloodCheck {} }) { class =>
+        class.method4("resolve", "kind", "owner", "name", "hash", BloodCheck.resolve)
+        class.method1("redot_only", "x", BloodCheck.redot_only)
+    }
+}

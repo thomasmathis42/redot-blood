@@ -1,0 +1,5 @@
+Package {
+    name: "redot_classes"
+    version: "0.1.0"
+    deps: [Dep { name: "redot", source: .Path { path: "../redot" }, allow_ffi: true }]
+}

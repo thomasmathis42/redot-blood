@@ -1,0 +1,291 @@
+namespace redot
+
+const EVENT_REGISTER: u32 = 0
+const EVENT_CREATE: u32 = 1
+const EVENT_FREE: u32 = 2
+const EVENT_CALL: u32 = 3
+const EVENT_STARTUP: u32 = 4
+
+const MEMBER_METHOD: u32 = 0
+const MEMBER_STATIC: u32 = 1
+const MEMBER_VIRTUAL: u32 = 2
+const MEMBER_GETTER: u32 = 3
+const MEMBER_SETTER: u32 = 4
+const MEMBER_READ_ONLY: u32 = 5
+const MEMBER_NOTIFICATION: u32 = 6
+const MEMBER_TO_STRING: u32 = 7
+
+const NO_INDEX: u32 = 16777215
+const TYPE_VOID: u32 = 40
+
+@repr(C)
+@derive(Copy)
+priv struct Event {
+    instance: u64
+    args: u64
+    ret: u64
+    rejected: u64
+}
+
+pub struct Library {
+    priv handle: u64
+    priv kind: u32
+    priv class_index: u32
+    priv remaining: u32
+    priv member: u32
+}
+
+pub struct Class<T> {
+    priv handle: u64
+    priv remaining: u32
+    priv member: u32
+    priv is_registering: bool
+    priv key: Option<std.hot.BoxKey<T>>
+}
+
+@derive(Copy)
+pub struct VirtualCall {
+    priv args: u64
+    priv ret: u64
+}
+
+pub struct SignalArguments {}
+
+impl Convert for () {
+    fn kind() -> u32 { TYPE_VOID }
+    fn from_value(move value: Value) -> () { () }
+    fn into_value(move value: ()) -> Value { .Words([0, 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+@inline
+pub fn run(get_proc_address: u64, handle: u64, initialization: u64, describe: (mut Library) -> ()) -> u8 needs { Engine } {
+    if get_proc_address != 0 {
+        return Core.start(get_proc_address, handle, initialization)
+    }
+    let class_index = ((initialization >> 8) & 16777215).to_u32()
+    let library = Library {
+        handle
+        kind: (initialization & 255).to_u32()
+        class_index
+        remaining: class_index
+        member: (initialization >> 32).to_u32()
+    }
+    describe(mut library)
+    1
+}
+
+pub fn key<T: std.Storable>() -> std.hot.BoxKey<T> { std.hot.box_key<T>() }
+
+pub fn Library.startup(mut library: Library, body: () -> ()) needs { Engine } {
+    if library.kind == EVENT_STARTUP { body() }
+}
+
+@inline
+pub fn Library.class<T: std.Storable>(mut library: Library, name: [u8], parent: [u8], create: () -> T, describe: (mut Class<T>) -> ()) needs { Engine } {
+    let is_match = library.remaining == 0
+    library.remaining = library.remaining.wrapping_sub(1)
+    if is_match { class_event<T>(library.handle, library.kind, library.class_index, library.member, name, parent, { => create() }, { class => describe(mut class) }) }
+}
+
+@cold
+priv fn class_event<T: std.Storable>(handle: u64, kind: u32, index: u32, member: u32, name: [u8], parent: [u8], create: () -> T, describe: (mut Class<T>) -> ()) needs { Engine } {
+    if kind == EVENT_CREATE {
+        Core.event_set_instance(handle, std.hot.box_new(create()))
+        return
+    }
+    if kind == EVENT_FREE {
+        std.hot.box_drop<T>(read_event(handle).instance)
+        return
+    }
+    if kind == EVENT_REGISTER && member == NO_INDEX {
+        Core.class_register(index, name, parent)
+        return
+    }
+    let class = Class<T> { handle, remaining: member, member, is_registering: kind == EVENT_REGISTER, key: .None }
+    describe(mut class)
+}
+
+@inline
+pub fn Class.key<T>(mut class: Class<T>, key: std.hot.BoxKey<T>) { class.key = .Some(key) }
+
+@inline
+priv fn is_next<T>(mut class: Class<T>) -> bool {
+    let is_match = class.remaining == 0
+    class.remaining = class.remaining.wrapping_sub(1)
+    is_match
+}
+
+pub fn Class.defaults<T>(mut class: Class<T>, values: [Arg]) needs { Engine } {
+    if class.is_registering && class.remaining == 0 {
+        let variants = variant_list(values)
+        Core.defaults_register(variants)
+        drop_variants(move variants)
+    }
+}
+
+pub fn Class.property<T: std.Storable, V: ?Discard + Convert>(mut class: Class<T>, name: [u8], get: (T) -> V, set: (mut T, V) -> ()) needs { Engine } {
+    if is_next(mut class) { bind0(class, MEMBER_GETTER, name, { instance => get(instance) }) }
+    if is_next(mut class) { bind1(class, MEMBER_SETTER, name, "value", set) }
+}
+
+pub fn Class.property_hinted<T: std.Storable, V: ?Discard + Convert>(mut class: Class<T>, name: [u8], hint: PropertyHint, hint_string: [u8], get: (T) -> V, set: (mut T, V) -> (), usage: PropertyUsageFlags = PROPERTY_USAGE_DEFAULT, class_name: [u8] = "") needs { Engine } {
+    if is_next(mut class) { bind0(class, MEMBER_GETTER, name, { instance => get(instance) }) }
+    if is_next(mut class) {
+        if class.is_registering { Core.property_hint(hint.value.to_u32(), hint_string, class_name, usage.value.to_u32()) }
+        bind1(class, MEMBER_SETTER, name, "value", set)
+    }
+}
+
+pub fn Class.read_only_property<T: std.Storable, V: ?Discard + Convert>(mut class: Class<T>, name: [u8], get: (T) -> V) needs { Engine } {
+    if is_next(mut class) { bind0(class, MEMBER_READ_ONLY, name, { instance => get(instance) }) }
+}
+
+pub fn Class.read_only_property_hinted<T: std.Storable, V: ?Discard + Convert>(mut class: Class<T>, name: [u8], hint: PropertyHint, hint_string: [u8], get: (T) -> V, usage: PropertyUsageFlags = PROPERTY_USAGE_DEFAULT, class_name: [u8] = "") needs { Engine } {
+    if is_next(mut class) {
+        if class.is_registering { Core.property_hint(hint.value.to_u32(), hint_string, class_name, usage.value.to_u32()) }
+        bind0(class, MEMBER_READ_ONLY, name, { instance => get(instance) })
+    }
+}
+
+pub fn Class.property_group<T>(mut class: Class<T>, name: [u8], prefix: [u8] = "") needs { Engine } {
+    if is_next(mut class) && class.is_registering { Core.property_group_register(name, prefix) }
+}
+
+pub fn Class.property_subgroup<T>(mut class: Class<T>, name: [u8], prefix: [u8] = "") needs { Engine } {
+    if is_next(mut class) && class.is_registering { Core.property_subgroup_register(name, prefix) }
+}
+
+pub fn Class.notification<T: std.Storable>(mut class: Class<T>, body: (mut T, i64) -> ()) needs { Engine } {
+    if is_next(mut class) { bind1(class, MEMBER_NOTIFICATION, "_notification", "what", body) }
+}
+
+pub fn Class.to_string<T: std.Storable>(mut class: Class<T>, body: (T) -> str) needs { Engine } {
+    if is_next(mut class) { bind0(class, MEMBER_TO_STRING, "_to_string", { instance => body(instance) }) }
+}
+
+pub fn Class.bind_virtual<T: std.Storable>(mut class: Class<T>, name: [u8], hash: u32, return_kind: u32, return_is_ref: u8, body: (mut T, VirtualCall) -> ()) needs { Engine } {
+    if !is_next(mut class) { return }
+    if class.is_registering {
+        Core.virtual_register(class.member, name, hash, return_kind, return_is_ref)
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let (lease, instance) = std.hot.box_open(move ticket)
+    body(mut instance, VirtualCall { args: event.args, ret: event.ret })
+    std.hot.box_restore(move lease, move instance)
+}
+
+pub fn VirtualCall.read<A: ?Discard + Convert>(call: VirtualCall, index: u64) -> A needs { Engine } {
+    let words: [u64; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    Core.argument_copy(A.kind(), call.args, index, mut words)
+    take_words<A>(words)
+}
+
+pub fn VirtualCall.drop<A: ?Discard + Convert>(move value: A) needs { Engine } {
+    drop_value(move value)
+}
+
+pub fn VirtualCall.read_ref<T: ?Discard + EngineObject>(call: VirtualCall, index: u64) -> T needs { Engine } {
+    let address = Core.argument_ref(call.args, index)
+    if address != 0 { Classes.retain(address) }
+    T.from_address(address)
+}
+
+pub fn VirtualCall.read_object<T: ?Discard + EngineObject>(call: VirtualCall, index: u64) -> T needs { Engine } {
+    let words: [u64; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    Core.argument_copy(TYPE_OBJECT, call.args, index, mut words)
+    T.from_address(words[0])
+}
+
+pub fn VirtualCall.write<R: ?Discard + Convert>(call: VirtualCall, move value: R) needs { Engine } {
+    let words = into_words(move value)
+    if R.kind() != TYPE_VOID { Core.return_move(R.kind(), call.ret, mut words) }
+}
+
+pub fn VirtualCall.write_ref<T: ?Discard + Handle>(call: VirtualCall, value: T) needs { Engine } {
+    Core.return_ref(call.ret, value.object_address())
+}
+
+pub fn VirtualCall.write_object<T: ?Discard + Handle>(call: VirtualCall, value: T) needs { Engine } {
+    let words: [u64; 8] = [value.object_address(), 0, 0, 0, 0, 0, 0, 0]
+    Core.return_move(TYPE_OBJECT, call.ret, mut words)
+}
+
+pub fn Class.signal<T>(mut class: Class<T>, name: [u8], describe: (mut SignalArguments) -> ()) needs { Engine } {
+    if !is_next(mut class) || !class.is_registering { return }
+    let signal = SignalArguments {}
+    describe(mut signal)
+    Core.signal_register(name)
+}
+
+pub fn SignalArguments.argument<A: ?Discard + Convert>(mut signal: SignalArguments, name: [u8]) needs { Engine } {
+    Core.argument_register(name, A.kind())
+}
+
+pub fn Class.constant<T>(mut class: Class<T>, name: [u8], value: i64) needs { Engine } {
+    class.enum_value("", name, value)
+}
+
+pub fn Class.enum_value<T>(mut class: Class<T>, enum_name: [u8], name: [u8], value: i64) needs { Engine } {
+    if is_next(mut class) && class.is_registering { Core.constant_register(enum_name, name, value) }
+}
+
+pub fn this() -> Object needs { Engine } { Object.from_pointer(Core.frame_object()) }
+
+pub fn lend<T: std.Storable>(mut instance: T, body: () -> ()) needs { Engine } {
+    let raw = std.hot.box_new(move instance)
+    let previous = Core.frame_swap(raw)
+    body()
+    let _ = Core.frame_swap(previous)
+    instance = std.hot.box_into_inner<T>(raw)
+}
+
+pub fn emit<T: std.Storable>(mut instance: T, name: [u8], args: [Arg]) needs { Engine } {
+    let object = Core.frame_object()
+    let variants = variant_list(args)
+    lend(mut instance) { => Core.signal_emit(object, name, variants) }
+    drop_variants(move variants)
+}
+
+pub fn with_parent<P: std.Storable, R: ?Discard>(body: (mut P) -> R) -> R needs { Engine } {
+    let raw = Core.frame_enter_parent()
+    let parent = std.hot.box_take<P>(raw)
+    let result = body(mut parent)
+    std.hot.box_put(raw, move parent)
+    Core.frame_leave_parent()
+    result
+}
+
+priv fn read_event(handle: u64) -> Event needs { Engine } {
+    let event = Event { instance: 0, args: 0, ret: 0, rejected: 0 }
+    Core.event_read(handle, mut event)
+    event
+}
+
+priv fn read_argument<A: ?Discard + Convert>(event: Event, index: u64) -> A needs { Engine } {
+    let words: [u64; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    Core.argument_copy(A.kind(), event.args, index, mut words)
+    take_words<A>(words)
+}
+
+priv fn write_return<R: ?Discard + Convert>(event: Event, move value: R) needs { Engine } {
+    let words = into_words(move value)
+    if R.kind() != TYPE_VOID { Core.return_move(R.kind(), event.ret, mut words) }
+}
+
+@inline
+priv fn claim<T: std.Storable>(class: Class<T>, event: Event) -> Option<std.hot.BoxTicket<T>> needs { Engine } {
+    let key = if class.key is .Some(known) { known } else { std.hot.box_key<T>() }
+    match move std.hot.try_box_ticket<T>(event.instance, key) {
+        .Claimed(ticket) => .Some(move ticket)
+        .Busy => {
+            Core.event_reject(class.handle)
+            .None
+        }
+        .Invalid => {
+            Core.event_reject(class.handle)
+            .None
+        }
+    }
+}

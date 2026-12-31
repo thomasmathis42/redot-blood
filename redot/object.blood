@@ -1,0 +1,119 @@
+namespace redot
+
+@derive(Copy, Eq)
+pub struct Object { priv pointer: u64 }
+
+pub fn Object.from_pointer(pointer: u64) -> Object { Object { pointer } }
+
+pub fn Object.pointer(object: Object) -> u64 { object.pointer }
+
+pub fn Object.is_null(object: Object) -> bool { object.pointer == 0 }
+
+impl Convert for Object {
+    fn kind() -> u32 { TYPE_OBJECT }
+    fn from_value(move value: Value) -> Object { Object { pointer: value_words(value)[0] } }
+    fn into_value(move value: Object) -> Value { .Words([value.pointer, 0, 0, 0, 0, 0, 0, 0]) }
+}
+
+pub extern service Classes {
+    pub fn call(slot: u32, class_name: [u8], name: [u8], hash: i64, object: u64, @ptr args: [u64], offsets: [u32], return_kind: u32, @ptr mut ret: [u64]) = "gb_class_call";
+    pub fn call_static(slot: u32, class_name: [u8], name: [u8], hash: i64, @ptr args: [u64], offsets: [u32], return_kind: u32, @ptr mut ret: [u64]) = "gb_class_call_static";
+    pub fn call_0_void(slot: u32, object: u64) -> u8 = "gb_class_call_0_void";
+    pub fn call_0_ret(slot: u32, object: u64, @ptr mut ret: [u64]) -> u8 = "gb_class_call_0_ret";
+    pub fn call_1_void(slot: u32, object: u64, a0: u64) -> u8 = "gb_class_call_1_void";
+    pub fn call_1_ret(slot: u32, object: u64, a0: u64, @ptr mut ret: [u64]) -> u8 = "gb_class_call_1_ret";
+    pub fn call_2_void(slot: u32, object: u64, a0: u64, a1: u64) -> u8 = "gb_class_call_2_void";
+    pub fn call_2_ret(slot: u32, object: u64, a0: u64, a1: u64, @ptr mut ret: [u64]) -> u8 = "gb_class_call_2_ret";
+    pub fn call_2w_void(slot: u32, object: u64, w0: u64, w1: u64) -> u8 = "gb_class_call_2w_void";
+    pub fn call_2w_ret(slot: u32, object: u64, w0: u64, w1: u64, @ptr mut ret: [u64]) -> u8 = "gb_class_call_2w_ret";
+    pub fn call_3_void(slot: u32, object: u64, a0: u64, a1: u64, a2: u64) -> u8 = "gb_class_call_3_void";
+    pub fn call_3_ret(slot: u32, object: u64, a0: u64, a1: u64, a2: u64, @ptr mut ret: [u64]) -> u8 = "gb_class_call_3_ret";
+    pub fn call_1_2w_void(slot: u32, object: u64, a0: u64, w0: u64, w1: u64) -> u8 = "gb_class_call_1_2w_void";
+    pub fn call_4_void(slot: u32, object: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u8 = "gb_class_call_4_void";
+    pub fn create(name: [u8]) -> u64 = "gb_class_create";
+    pub fn create_slot(slot: u32, name: [u8]) -> u64 = "gb_class_create_slot";
+    pub fn singleton(slot: u32, name: [u8]) -> u64 = "gb_class_singleton";
+    pub fn retain(object: u64) = "gb_object_retain";
+    pub fn release(object: u64) = "gb_object_release";
+    priv fn call_variadic(slot: u32, class_name: [u8], name: [u8], hash: i64, object: u64, variants: [u64], @ptr mut ret: [u64]) = "gb_class_call_variadic";
+    priv fn cast(slot: u32, name: [u8], object: u64) -> u64 = "gb_class_cast";
+    priv fn free(object: u64) = "gb_object_free";
+}
+
+pub trait EngineObject {
+    fn class_slot() -> u32;
+    fn class_name() -> str;
+    fn is_counted() -> bool;
+    fn from_address(address: u64) -> Self;
+}
+
+pub trait Handle {
+    fn object_address(value: Self) -> u64;
+}
+
+@derive(Copy, Eq)
+pub struct Null {}
+
+pub const NULL: Null = Null {}
+
+impl Handle for Null {
+    fn object_address(value: Null) -> u64 { 0 }
+}
+
+impl Handle for Object {
+    fn object_address(value: Object) -> u64 { value.pointer }
+}
+
+pub fn Object.from_instance_id(id: i64) -> Object needs { Engine } {
+    Object { pointer: Interface.object_get_instance_from_id(id.to_u64()) }
+}
+
+pub fn Object.free(object: Object) needs { Engine } {
+    Classes.free(object.pointer)
+}
+
+pub fn Object.cast<T: ?Discard + EngineObject>(object: Object) -> Option<T> needs { Engine } {
+    let address = Classes.cast(T.class_slot(), T.class_name(), object.pointer)
+    if address == 0 { return .None }
+    if T.is_counted() { Classes.retain(address) }
+    .Some(T.from_address(address))
+}
+
+pub linear struct Passed { priv held: Held }
+
+pub fn Passed.text<T: ?Discard + Text>(kind: u32, text: T) -> Passed needs { Engine } {
+    Passed { held: hold_text(kind, text) }
+}
+
+pub fn Passed.variant<T: ?Discard + Argument>(value: T) -> Passed needs { Engine } {
+    Passed { held: hold_variant(value) }
+}
+
+pub fn Passed.empty(kind: u32) -> Passed needs { Engine } {
+    let words: [u64; 3] = [0, 0, 0]
+    if kind == TYPE_ARRAY {
+        let Array { words: made } = Array.new()
+        words[0] = made[0]
+    }
+    if kind == TYPE_DICTIONARY {
+        let Dictionary { words: made } = Dictionary.new()
+        words[0] = made[0]
+    }
+    Passed { held: Held { kind, is_owned: true, words } }
+}
+
+pub fn Passed.word(passed: Passed, index: u64) -> u64 { passed.held.words[index] }
+
+pub fn Passed.drop(move passed: Passed) needs { Engine } {
+    let Passed { held } = move passed
+    drop_held(move held)
+}
+
+pub fn call_variadic(slot: u32, class_name: str, name: str, hash: i64, object: u64, first: [Arg], rest: [Arg]) -> Variant needs { Engine } {
+    let variants = variant_list(first)
+    variants.append_move(move variant_list(rest))
+    let words: [u64; 3] = [0, 0, 0]
+    Classes.call_variadic(slot, class_name, name, hash, object, variants, mut words)
+    drop_variants(move variants)
+    Variant { words }
+}

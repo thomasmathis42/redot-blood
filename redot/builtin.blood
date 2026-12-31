@@ -1,0 +1,26 @@
+namespace redot
+
+pub extern service Builtin {
+    priv fn method(slot: u32, kind: u32, name: [u8], hash: i64) -> u64 = "gb_builtin_method";
+    priv fn constructor(slot: u32, kind: u32, index: i32) -> u64 = "gb_builtin_constructor";
+    priv fn operator(slot: u32, code: u32, left: u32, right: u32) -> u64 = "gb_builtin_operator";
+    priv fn getter(slot: u32, kind: u32, name: [u8]) -> u64 = "gb_builtin_getter";
+    priv fn setter(slot: u32, kind: u32, name: [u8]) -> u64 = "gb_builtin_setter";
+    priv fn index_getter(slot: u32, kind: u32) -> u64 = "gb_builtin_index_getter";
+    priv fn index_setter(slot: u32, kind: u32) -> u64 = "gb_builtin_index_setter";
+    priv fn key_getter(slot: u32, kind: u32) -> u64 = "gb_builtin_key_getter";
+    priv fn key_setter(slot: u32, kind: u32) -> u64 = "gb_builtin_key_setter";
+    priv fn method_call(function: u64, @ptr base: [u64], @ptr mut ret: [u64], @ptr args: [u64], offsets: [u32]) = "gb_method_call";
+    priv fn method_call_mut(function: u64, @ptr mut base: [u64], @ptr mut ret: [u64], @ptr args: [u64], offsets: [u32]) = "gb_method_call";
+    priv fn method_call_variadic(function: u64, @ptr base: [u64], @ptr mut ret: [u64], variants: [u64]) = "gb_method_call_variadic";
+    priv fn utility_call_variadic(function: u64, @ptr mut ret: [u64], variants: [u64]) = "gb_utility_call_variadic";
+    priv fn constructor_call(function: u64, @ptr mut ret: [u64], @ptr args: [u64], offsets: [u32]) = "gb_constructor_call";
+    priv fn operator_call(function: u64, @ptr left: [u64], @ptr right: [u64], @ptr mut ret: [u64]) = "gb_operator_call";
+    priv fn get(function: u64, @ptr base: [u64], @ptr mut ret: [u64]) = "gb_member_get";
+    priv fn set(function: u64, @ptr mut base: [u64], @ptr value: [u64]) = "gb_member_set";
+    priv fn get_index(function: u64, @ptr base: [u64], index: i64, @ptr mut ret: [u64]) = "gb_index_get";
+    priv fn set_index(function: u64, @ptr mut base: [u64], index: i64, @ptr value: [u64]) = "gb_index_set";
+    priv fn get_key(function: u64, @ptr base: [u64], @ptr key: [u64], @ptr mut ret: [u64]) = "gb_key_get";
+    priv fn set_key(function: u64, @ptr mut base: [u64], @ptr key: [u64], @ptr value: [u64]) = "gb_key_set";
+    priv fn default_value(kind: u32, @ptr mut ret: [u64]) = "gb_builtin_default";
+}

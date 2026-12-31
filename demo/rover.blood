@@ -1,0 +1,160 @@
+namespace demo
+
+pub struct Rover {
+    body: redot.Node2D
+    speed: f64
+    label: str
+    entered: i64
+    readied: i64
+    frames: i64
+    ticks: i64
+    inputs: i64
+    exited: i64
+    elapsed: f64
+    notified: i64
+    last_notification: i64
+}
+
+const ROVER: std.hot.BoxKey<Rover> = redot.key<Rover>()
+
+const IDLE: i64 = 0
+const DRIVING: i64 = 1
+
+fn Rover.new() -> Rover needs { redot.Engine } {
+    Rover {
+        body: redot.Node2D.from_address(redot.this().pointer())
+        speed: 1.0
+        label: "rover"
+        entered: 0
+        readied: 0
+        frames: 0
+        ticks: 0
+        inputs: 0
+        exited: 0
+        elapsed: 0.0
+        notified: 0
+        last_notification: 0
+    }
+}
+
+fn Rover.enter_tree(mut rover: Rover) { rover.entered += 1 }
+
+fn Rover.ready(mut rover: Rover) needs { redot.Engine } {
+    rover.readied += 1
+    let body = rover.body
+    let wheel = redot.Node2D.new()
+    wheel.as_node().set_name("Wheel")
+    redot.lend(mut rover) { => body.as_node().add_child(wheel) }
+}
+
+fn Rover.process(mut rover: Rover, delta: f64) needs { redot.Engine } {
+    rover.frames += 1
+    rover.elapsed += delta
+    let position = rover.body.get_position()
+    position.x += (rover.speed * delta).to_f32()
+    rover.body.set_position(position)
+    if rover.frames % 10 == 0 {
+        let frames = rover.frames
+        redot.emit(mut rover, "milestone", [redot.arg(frames), redot.arg("frames")])
+    }
+}
+
+fn Rover.physics_process(mut rover: Rover, delta: f64) { rover.ticks += 1 }
+
+fn Rover.input(mut rover: Rover, event: redot.InputEvent) needs { redot.Engine } {
+    let .Some(key) = event.cast<redot.InputEventKey>() else { return }
+    defer key.release()
+    if key.get_keycode() == redot.KEY_SPACE { rover.inputs += 1 }
+}
+
+fn Rover.exit_tree(mut rover: Rover) { rover.exited += 1 }
+
+fn Rover.notification(mut rover: Rover, what: i64) {
+    if what == 999 {
+        rover.notified += 1
+        rover.last_notification = what
+    }
+}
+
+fn Rover.to_string(rover: Rover) -> str { "Rover(${rover.label})" }
+
+fn Rover.reset(mut rover: Rover) needs { redot.Engine } {
+    rover.frames = 0
+    rover.body.set_position(redot.Vector2 { x: 0.0, y: 0.0 })
+}
+
+fn Rover.state(mut rover: Rover) -> i64 { if rover.speed == 0.0 { IDLE } else { DRIVING } }
+
+fn Rover.describe(mut rover: Rover, a: i64, b: f64, c: bool, d: str, e: redot.Vector2, f: redot.Object, g: i64, h: str) -> str needs { redot.Engine } {
+    let same = f == rover.body.as_object()
+    "$a $b $c $d ${e.x} ${e.y} $same $g $h"
+}
+
+fn Rover.format_trip(mut rover: Rover, distance: f64, scale: f64, unit: str) -> str {
+    let total = distance * scale
+    "$total $unit"
+}
+
+fn Rover.sum(mut rover: Rover, a: i64, b: i64, c: i64, d: i64, e: i64, f: i64, g: i64, h: i64, i: i64, j: i64) -> i64 {
+    a + b + c + d + e + f + g + h + i + j
+}
+
+fn Rover.wheels() -> i64 { 6 }
+
+fn Rover.kilometers(miles: f64) -> f64 { miles * 1.609344 }
+
+fn Rover.scale_speed(base: i64, factor: i64) -> i64 { base * factor }
+
+fn Rover.counted(mut rover: Rover) -> redot.Variant needs { redot.Engine } {
+    let made = redot.RefCounted.new()
+    defer made.release()
+    redot.Variant.from(made.as_object())
+}
+
+fn Rover.pass_object(mut rover: Rover, object: redot.Object) -> redot.Object { object }
+
+fn describe_rover(mut library: redot.Library) needs { redot.Engine } {
+    library.class("Rover", "Node2D", Rover.new) { class =>
+        class.key(ROVER)
+        redot.Node.on_enter_tree(mut class, Rover.enter_tree)
+        redot.Node.on_ready(mut class, Rover.ready)
+        redot.Node.on_process(mut class, Rover.process)
+        redot.Node.on_physics_process(mut class, Rover.physics_process)
+        redot.Node.on_input(mut class, Rover.input)
+        redot.Node.on_exit_tree(mut class, Rover.exit_tree)
+        class.notification(Rover.notification)
+        class.to_string(Rover.to_string)
+        class.property_group("Motion", "motion_")
+        class.property_hinted("speed", redot.PROPERTY_HINT_RANGE, "0,100,0.5", { rover => rover.speed }, { rover, value => rover.speed = value })
+        class.property("label", { rover => rover.label.clone() }, { rover, value => rover.label = value.clone() })
+        class.property_subgroup("Debug", "debug_")
+        class.read_only_property_hinted("label_hint", redot.PROPERTY_HINT_PLACEHOLDER_TEXT, "enter name", { rover => rover.label.clone() })
+        class.read_only_property("entered", { rover => rover.entered })
+        class.read_only_property("readied", { rover => rover.readied })
+        class.read_only_property("frames", { rover => rover.frames })
+        class.read_only_property("ticks", { rover => rover.ticks })
+        class.read_only_property("inputs", { rover => rover.inputs })
+        class.read_only_property("exited", { rover => rover.exited })
+        class.read_only_property("elapsed", { rover => rover.elapsed })
+        class.read_only_property("notified", { rover => rover.notified })
+        class.method0("reset", Rover.reset)
+        class.method0("state", Rover.state)
+        class.method8("describe", "a", "b", "c", "d", "e", "f", "g", "h", Rover.describe)
+        class.defaults([redot.arg(2.0f64), redot.arg("km")])
+        class.method3("format_trip", "distance", "scale", "unit", Rover.format_trip)
+        class.method0("counted", Rover.counted)
+        class.method1("pass_object", "object", Rover.pass_object)
+        class.method10("sum", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", Rover.sum)
+        class.static0("wheels", Rover.wheels)
+        class.static1("kilometers", "miles", Rover.kilometers)
+        class.defaults([redot.arg(10i64)])
+        class.static2("scale_speed", "base", "factor", Rover.scale_speed)
+        class.signal("milestone") { signal =>
+            signal.argument<i64>("count")
+            signal.argument<str>("unit")
+        }
+        class.constant("MAX_SPEED", 120)
+        class.enum_value("State", "IDLE", IDLE)
+        class.enum_value("State", "DRIVING", DRIVING)
+    }
+}

@@ -1,0 +1,738 @@
+namespace redot
+
+pub fn Class.method0<T: std.Storable, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T) -> R) needs { Engine } {
+    if is_next(mut class) { bind0(class, MEMBER_METHOD, name, body) }
+}
+
+pub fn Class.virtual0<T: std.Storable, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T) -> R) needs { Engine } {
+    if is_next(mut class) { bind0(class, MEMBER_VIRTUAL, name, body) }
+}
+
+pub fn Class.static0<T, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: () -> R) needs { Engine } {
+    if is_next(mut class) { bind_static0(class, name, body) }
+}
+
+@inline(never)
+priv fn bind0<T: std.Storable, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], body: (mut T) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance)
+    std.hot.box_restore(move lease, move instance)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static0<T, R: ?Discard + Convert>(class: Class<T>, name: [u8], body: () -> R) needs { Engine } {
+    if class.is_registering {
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let result = body()
+    write_return(event, move result)
+}
+
+pub fn Class.method1<T: std.Storable, A: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], body: (mut T, A) -> R) needs { Engine } {
+    if is_next(mut class) { bind1(class, MEMBER_METHOD, name, a, body) }
+}
+
+pub fn Class.virtual1<T: std.Storable, A: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T, A) -> R) needs { Engine } {
+    if is_next(mut class) { bind1(class, MEMBER_VIRTUAL, name, "", body) }
+}
+
+pub fn Class.static1<T, A: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], body: (A) -> R) needs { Engine } {
+    if is_next(mut class) { bind_static1(class, name, a, body) }
+}
+
+@inline(never)
+priv fn bind1<T: std.Storable, A: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], a: [u8], body: (mut T, A) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let first = read_argument<A>(event, 0)
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance, first)
+    std.hot.box_restore(move lease, move instance)
+    drop_value(move first)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static1<T, A: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, name: [u8], a: [u8], body: (A) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let first = read_argument<A>(event, 0)
+    let result = body(first)
+    drop_value(move first)
+    write_return(event, move result)
+}
+
+pub fn Class.method2<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], body: (mut T, A, B) -> R) needs { Engine } {
+    if is_next(mut class) { bind2(class, MEMBER_METHOD, name, a, b, body) }
+}
+
+pub fn Class.virtual2<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T, A, B) -> R) needs { Engine } {
+    if is_next(mut class) { bind2(class, MEMBER_VIRTUAL, name, "", "", body) }
+}
+
+pub fn Class.static2<T, A: ?Discard + Convert, B: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], body: (A, B) -> R) needs { Engine } {
+    if is_next(mut class) { bind_static2(class, name, a, b, body) }
+}
+
+@inline(never)
+priv fn bind2<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], a: [u8], b: [u8], body: (mut T, A, B) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance, first, second)
+    std.hot.box_restore(move lease, move instance)
+    drop_value(move first)
+    drop_value(move second)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static2<T, A: ?Discard + Convert, B: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, name: [u8], a: [u8], b: [u8], body: (A, B) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let result = body(first, second)
+    drop_value(move first)
+    drop_value(move second)
+    write_return(event, move result)
+}
+
+pub fn Class.method3<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], body: (mut T, A, B, C) -> R) needs { Engine } {
+    if is_next(mut class) { bind3(class, MEMBER_METHOD, name, a, b, c, body) }
+}
+
+pub fn Class.virtual3<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T, A, B, C) -> R) needs { Engine } {
+    if is_next(mut class) { bind3(class, MEMBER_VIRTUAL, name, "", "", "", body) }
+}
+
+pub fn Class.static3<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], body: (A, B, C) -> R) needs { Engine } {
+    if is_next(mut class) { bind_static3(class, name, a, b, c, body) }
+}
+
+@inline(never)
+priv fn bind3<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], a: [u8], b: [u8], c: [u8], body: (mut T, A, B, C) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance, first, second, third)
+    std.hot.box_restore(move lease, move instance)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static3<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], body: (A, B, C) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let result = body(first, second, third)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    write_return(event, move result)
+}
+
+pub fn Class.method4<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], body: (mut T, A, B, C, D) -> R) needs { Engine } {
+    if is_next(mut class) { bind4(class, MEMBER_METHOD, name, a, b, c, d, body) }
+}
+
+pub fn Class.virtual4<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T, A, B, C, D) -> R) needs { Engine } {
+    if is_next(mut class) { bind4(class, MEMBER_VIRTUAL, name, "", "", "", "", body) }
+}
+
+pub fn Class.static4<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], body: (A, B, C, D) -> R) needs { Engine } {
+    if is_next(mut class) { bind_static4(class, name, a, b, c, d, body) }
+}
+
+@inline(never)
+priv fn bind4<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], body: (mut T, A, B, C, D) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance, first, second, third, fourth)
+    std.hot.box_restore(move lease, move instance)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static4<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], body: (A, B, C, D) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let result = body(first, second, third, fourth)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    write_return(event, move result)
+}
+
+pub fn Class.method5<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], body: (mut T, A, B, C, D, E) -> R) needs { Engine } {
+    if is_next(mut class) { bind5(class, MEMBER_METHOD, name, a, b, c, d, e, body) }
+}
+
+pub fn Class.virtual5<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T, A, B, C, D, E) -> R) needs { Engine } {
+    if is_next(mut class) { bind5(class, MEMBER_VIRTUAL, name, "", "", "", "", "", body) }
+}
+
+pub fn Class.static5<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], body: (A, B, C, D, E) -> R) needs { Engine } {
+    if is_next(mut class) { bind_static5(class, name, a, b, c, d, e, body) }
+}
+
+@inline(never)
+priv fn bind5<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], body: (mut T, A, B, C, D, E) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance, first, second, third, fourth, fifth)
+    std.hot.box_restore(move lease, move instance)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static5<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], body: (A, B, C, D, E) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let result = body(first, second, third, fourth, fifth)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    write_return(event, move result)
+}
+
+pub fn Class.method6<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], body: (mut T, A, B, C, D, E, F) -> R) needs { Engine } {
+    if is_next(mut class) { bind6(class, MEMBER_METHOD, name, a, b, c, d, e, f, body) }
+}
+
+pub fn Class.virtual6<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T, A, B, C, D, E, F) -> R) needs { Engine } {
+    if is_next(mut class) { bind6(class, MEMBER_VIRTUAL, name, "", "", "", "", "", "", body) }
+}
+
+pub fn Class.static6<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], body: (A, B, C, D, E, F) -> R) needs { Engine } {
+    if is_next(mut class) { bind_static6(class, name, a, b, c, d, e, f, body) }
+}
+
+@inline(never)
+priv fn bind6<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], body: (mut T, A, B, C, D, E, F) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.argument_register(f, F.kind())
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let sixth = read_argument<F>(event, 5)
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance, first, second, third, fourth, fifth, sixth)
+    std.hot.box_restore(move lease, move instance)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    drop_value(move sixth)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static6<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], body: (A, B, C, D, E, F) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.argument_register(f, F.kind())
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let sixth = read_argument<F>(event, 5)
+    let result = body(first, second, third, fourth, fifth, sixth)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    drop_value(move sixth)
+    write_return(event, move result)
+}
+
+pub fn Class.method7<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], body: (mut T, A, B, C, D, E, F, G) -> R) needs { Engine } {
+    if is_next(mut class) { bind7(class, MEMBER_METHOD, name, a, b, c, d, e, f, g, body) }
+}
+
+pub fn Class.virtual7<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T, A, B, C, D, E, F, G) -> R) needs { Engine } {
+    if is_next(mut class) { bind7(class, MEMBER_VIRTUAL, name, "", "", "", "", "", "", "", body) }
+}
+
+pub fn Class.static7<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], body: (A, B, C, D, E, F, G) -> R) needs { Engine } {
+    if is_next(mut class) { bind_static7(class, name, a, b, c, d, e, f, g, body) }
+}
+
+@inline(never)
+priv fn bind7<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], body: (mut T, A, B, C, D, E, F, G) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.argument_register(f, F.kind())
+        Core.argument_register(g, G.kind())
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let sixth = read_argument<F>(event, 5)
+    let seventh = read_argument<G>(event, 6)
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance, first, second, third, fourth, fifth, sixth, seventh)
+    std.hot.box_restore(move lease, move instance)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    drop_value(move sixth)
+    drop_value(move seventh)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static7<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], body: (A, B, C, D, E, F, G) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.argument_register(f, F.kind())
+        Core.argument_register(g, G.kind())
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let sixth = read_argument<F>(event, 5)
+    let seventh = read_argument<G>(event, 6)
+    let result = body(first, second, third, fourth, fifth, sixth, seventh)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    drop_value(move sixth)
+    drop_value(move seventh)
+    write_return(event, move result)
+}
+
+pub fn Class.method8<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], body: (mut T, A, B, C, D, E, F, G, H) -> R) needs { Engine } {
+    if is_next(mut class) { bind8(class, MEMBER_METHOD, name, a, b, c, d, e, f, g, h, body) }
+}
+
+pub fn Class.virtual8<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T, A, B, C, D, E, F, G, H) -> R) needs { Engine } {
+    if is_next(mut class) { bind8(class, MEMBER_VIRTUAL, name, "", "", "", "", "", "", "", "", body) }
+}
+
+pub fn Class.static8<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], body: (A, B, C, D, E, F, G, H) -> R) needs { Engine } {
+    if is_next(mut class) { bind_static8(class, name, a, b, c, d, e, f, g, h, body) }
+}
+
+@inline(never)
+priv fn bind8<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], body: (mut T, A, B, C, D, E, F, G, H) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.argument_register(f, F.kind())
+        Core.argument_register(g, G.kind())
+        Core.argument_register(h, H.kind())
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let sixth = read_argument<F>(event, 5)
+    let seventh = read_argument<G>(event, 6)
+    let eighth = read_argument<H>(event, 7)
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance, first, second, third, fourth, fifth, sixth, seventh, eighth)
+    std.hot.box_restore(move lease, move instance)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    drop_value(move sixth)
+    drop_value(move seventh)
+    drop_value(move eighth)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static8<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], body: (A, B, C, D, E, F, G, H) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.argument_register(f, F.kind())
+        Core.argument_register(g, G.kind())
+        Core.argument_register(h, H.kind())
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let sixth = read_argument<F>(event, 5)
+    let seventh = read_argument<G>(event, 6)
+    let eighth = read_argument<H>(event, 7)
+    let result = body(first, second, third, fourth, fifth, sixth, seventh, eighth)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    drop_value(move sixth)
+    drop_value(move seventh)
+    drop_value(move eighth)
+    write_return(event, move result)
+}
+
+pub fn Class.method9<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, I: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], i: [u8], body: (mut T, A, B, C, D, E, F, G, H, I) -> R) needs { Engine } {
+    if is_next(mut class) { bind9(class, MEMBER_METHOD, name, a, b, c, d, e, f, g, h, i, body) }
+}
+
+pub fn Class.virtual9<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, I: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T, A, B, C, D, E, F, G, H, I) -> R) needs { Engine } {
+    if is_next(mut class) { bind9(class, MEMBER_VIRTUAL, name, "", "", "", "", "", "", "", "", "", body) }
+}
+
+pub fn Class.static9<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, I: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], i: [u8], body: (A, B, C, D, E, F, G, H, I) -> R) needs { Engine } {
+    if is_next(mut class) { bind_static9(class, name, a, b, c, d, e, f, g, h, i, body) }
+}
+
+@inline(never)
+priv fn bind9<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, I: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], i: [u8], body: (mut T, A, B, C, D, E, F, G, H, I) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.argument_register(f, F.kind())
+        Core.argument_register(g, G.kind())
+        Core.argument_register(h, H.kind())
+        Core.argument_register(i, I.kind())
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let sixth = read_argument<F>(event, 5)
+    let seventh = read_argument<G>(event, 6)
+    let eighth = read_argument<H>(event, 7)
+    let ninth = read_argument<I>(event, 8)
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth)
+    std.hot.box_restore(move lease, move instance)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    drop_value(move sixth)
+    drop_value(move seventh)
+    drop_value(move eighth)
+    drop_value(move ninth)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static9<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, I: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], i: [u8], body: (A, B, C, D, E, F, G, H, I) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.argument_register(f, F.kind())
+        Core.argument_register(g, G.kind())
+        Core.argument_register(h, H.kind())
+        Core.argument_register(i, I.kind())
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let sixth = read_argument<F>(event, 5)
+    let seventh = read_argument<G>(event, 6)
+    let eighth = read_argument<H>(event, 7)
+    let ninth = read_argument<I>(event, 8)
+    let result = body(first, second, third, fourth, fifth, sixth, seventh, eighth, ninth)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    drop_value(move sixth)
+    drop_value(move seventh)
+    drop_value(move eighth)
+    drop_value(move ninth)
+    write_return(event, move result)
+}
+
+pub fn Class.method10<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, I: ?Discard + Convert, J: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], i: [u8], j: [u8], body: (mut T, A, B, C, D, E, F, G, H, I, J) -> R) needs { Engine } {
+    if is_next(mut class) { bind10(class, MEMBER_METHOD, name, a, b, c, d, e, f, g, h, i, j, body) }
+}
+
+pub fn Class.virtual10<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, I: ?Discard + Convert, J: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], body: (mut T, A, B, C, D, E, F, G, H, I, J) -> R) needs { Engine } {
+    if is_next(mut class) { bind10(class, MEMBER_VIRTUAL, name, "", "", "", "", "", "", "", "", "", "", body) }
+}
+
+pub fn Class.static10<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, I: ?Discard + Convert, J: ?Discard + Convert, R: ?Discard + Convert>(mut class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], i: [u8], j: [u8], body: (A, B, C, D, E, F, G, H, I, J) -> R) needs { Engine } {
+    if is_next(mut class) { bind_static10(class, name, a, b, c, d, e, f, g, h, i, j, body) }
+}
+
+@inline(never)
+priv fn bind10<T: std.Storable, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, I: ?Discard + Convert, J: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, member: u32, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], i: [u8], j: [u8], body: (mut T, A, B, C, D, E, F, G, H, I, J) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.argument_register(f, F.kind())
+        Core.argument_register(g, G.kind())
+        Core.argument_register(h, H.kind())
+        Core.argument_register(i, I.kind())
+        Core.argument_register(j, J.kind())
+        Core.method_register(member, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let .Some(ticket) = claim(class, event) else { return }
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let sixth = read_argument<F>(event, 5)
+    let seventh = read_argument<G>(event, 6)
+    let eighth = read_argument<H>(event, 7)
+    let ninth = read_argument<I>(event, 8)
+    let tenth = read_argument<J>(event, 9)
+    let (lease, instance) = std.hot.box_open(move ticket)
+    let result = body(mut instance, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth)
+    std.hot.box_restore(move lease, move instance)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    drop_value(move sixth)
+    drop_value(move seventh)
+    drop_value(move eighth)
+    drop_value(move ninth)
+    drop_value(move tenth)
+    write_return(event, move result)
+}
+
+@inline(never)
+priv fn bind_static10<T, A: ?Discard + Convert, B: ?Discard + Convert, C: ?Discard + Convert, D: ?Discard + Convert, E: ?Discard + Convert, F: ?Discard + Convert, G: ?Discard + Convert, H: ?Discard + Convert, I: ?Discard + Convert, J: ?Discard + Convert, R: ?Discard + Convert>(class: Class<T>, name: [u8], a: [u8], b: [u8], c: [u8], d: [u8], e: [u8], f: [u8], g: [u8], h: [u8], i: [u8], j: [u8], body: (A, B, C, D, E, F, G, H, I, J) -> R) needs { Engine } {
+    if class.is_registering {
+        Core.argument_register(a, A.kind())
+        Core.argument_register(b, B.kind())
+        Core.argument_register(c, C.kind())
+        Core.argument_register(d, D.kind())
+        Core.argument_register(e, E.kind())
+        Core.argument_register(f, F.kind())
+        Core.argument_register(g, G.kind())
+        Core.argument_register(h, H.kind())
+        Core.argument_register(i, I.kind())
+        Core.argument_register(j, J.kind())
+        Core.method_register(MEMBER_STATIC, class.member, name, R.kind())
+        return
+    }
+    let event = read_event(class.handle)
+    let first = read_argument<A>(event, 0)
+    let second = read_argument<B>(event, 1)
+    let third = read_argument<C>(event, 2)
+    let fourth = read_argument<D>(event, 3)
+    let fifth = read_argument<E>(event, 4)
+    let sixth = read_argument<F>(event, 5)
+    let seventh = read_argument<G>(event, 6)
+    let eighth = read_argument<H>(event, 7)
+    let ninth = read_argument<I>(event, 8)
+    let tenth = read_argument<J>(event, 9)
+    let result = body(first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth)
+    drop_value(move first)
+    drop_value(move second)
+    drop_value(move third)
+    drop_value(move fourth)
+    drop_value(move fifth)
+    drop_value(move sixth)
+    drop_value(move seventh)
+    drop_value(move eighth)
+    drop_value(move ninth)
+    drop_value(move tenth)
+    write_return(event, move result)
+}

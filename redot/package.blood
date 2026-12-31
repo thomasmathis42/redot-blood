@@ -1,0 +1,12 @@
+Package {
+    name: "redot"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: ["gb_*"]
+        common: Link {
+            c_sources: ["glue/interface.c", "glue/core.c", "glue/builtin.c", "glue/classes.c"]
+            include_dirs: ["glue"]
+            c_flags: ["-O3"]
+        }
+    }
+}

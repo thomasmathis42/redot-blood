@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "redot_blood_init"
+compatibility_minimum = "4.5"
+reloadable = false
+
+[libraries]
+
+windows.x86_64 = "res://bin/demo.dll"

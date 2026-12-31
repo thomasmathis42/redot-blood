@@ -1,0 +1,33 @@
+namespace redot
+
+pub fn find_utility_function(name: str, hash: i64) -> u64 needs { Engine } {
+    let key = StringName.from_str(name)
+    defer StringName.release(move key)
+    Interface.variant_get_ptr_utility_function(key.words, hash)
+}
+
+pub fn find_builtin_method(kind: u32, name: str, hash: i64) -> u64 needs { Engine } {
+    let key = StringName.from_str(name)
+    defer StringName.release(move key)
+    Interface.variant_get_ptr_builtin_method(kind, key.words, hash)
+}
+
+pub fn find_constructor(kind: u32, index: i32) -> u64 needs { Engine } {
+    Interface.variant_get_ptr_constructor(kind, index)
+}
+
+pub fn find_destructor(kind: u32) -> u64 needs { Engine } {
+    Interface.variant_get_ptr_destructor(kind)
+}
+
+pub fn find_operator(code: u32, left: u32, right: u32) -> u64 needs { Engine } {
+    Interface.variant_get_ptr_operator_evaluator(code, left, right)
+}
+
+pub fn find_class_method(class_name: str, name: str, hash: i64) -> u64 needs { Engine } {
+    let class_key = StringName.from_str(class_name)
+    defer StringName.release(move class_key)
+    let key = StringName.from_str(name)
+    defer StringName.release(move key)
+    Interface.classdb_get_method_bind(class_key.words, key.words, hash)
+}

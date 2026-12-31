@@ -1,0 +1,54 @@
+namespace redot
+
+pub extern service Core {
+    priv fn start(get_proc_address: u64, library: u64, initialization: u64) -> u8 = "gb_start";
+    priv fn event_read(handle: u64, mut event: Event) = "gb_event_read";
+    priv fn event_set_instance(handle: u64, instance: u64) = "gb_event_set_instance";
+    priv fn event_reject(handle: u64) = "gb_event_reject";
+    priv fn frame_object() -> u64 = "gb_frame_object";
+    priv fn frame_swap(box: u64) -> u64 = "gb_frame_swap";
+    priv fn frame_enter_parent() -> u64 = "gb_frame_enter_parent";
+    priv fn frame_leave_parent() = "gb_frame_leave_parent";
+    priv fn class_register(index: u32, name: [u8], parent: [u8]) = "gb_class_register";
+    priv fn argument_register(name: [u8], kind: u32) = "gb_argument_register";
+    priv fn defaults_register(variants: [u64]) = "gb_defaults_register";
+    priv fn property_hint(hint: u32, hint_string: [u8], class_name: [u8], usage: u32) = "gb_property_hint";
+    priv fn property_group_register(name: [u8], prefix: [u8]) = "gb_property_group_register";
+    priv fn property_subgroup_register(name: [u8], prefix: [u8]) = "gb_property_subgroup_register";
+    priv fn method_register(member: u32, index: u32, name: [u8], return_type: u32) = "gb_method_register";
+    priv fn virtual_register(index: u32, name: [u8], hash: u32, return_type: u32, return_is_ref: u8) = "gb_virtual_register";
+    priv fn signal_register(name: [u8]) = "gb_signal_register";
+    priv fn constant_register(group: [u8], name: [u8], value: i64) = "gb_constant_register";
+    priv fn signal_emit(object: u64, name: [u8], variants: [u64]) = "gb_signal_emit";
+    priv fn packed_byte_from_slice(@ptr mut packed: [u64], values: [u8]) = "gb_packed_byte_from_slice";
+    priv fn packed_byte_read(@ptr packed: [u64], mut values: [u8]) = "gb_packed_byte_read";
+    priv fn packed_int32_from_slice(@ptr mut packed: [u64], values: [i32]) = "gb_packed_int32_from_slice";
+    priv fn packed_int32_read(@ptr packed: [u64], mut values: [i32]) = "gb_packed_int32_read";
+    priv fn packed_int64_from_slice(@ptr mut packed: [u64], values: [i64]) = "gb_packed_int64_from_slice";
+    priv fn packed_int64_read(@ptr packed: [u64], mut values: [i64]) = "gb_packed_int64_read";
+    priv fn packed_float32_from_slice(@ptr mut packed: [u64], values: [f32]) = "gb_packed_float32_from_slice";
+    priv fn packed_float32_read(@ptr packed: [u64], mut values: [f32]) = "gb_packed_float32_read";
+    priv fn packed_float64_from_slice(@ptr mut packed: [u64], values: [f64]) = "gb_packed_float64_from_slice";
+    priv fn packed_float64_read(@ptr packed: [u64], mut values: [f64]) = "gb_packed_float64_read";
+    priv fn packed_vector2_write(@ptr mut packed: [u64], values: [Vector2]) = "gb_packed_vector2_write";
+    priv fn packed_vector2_from_slice(@ptr mut packed: [u64], values: [Vector2]) = "gb_packed_vector2_from_slice";
+    priv fn packed_vector2_read(@ptr packed: [u64], mut values: [Vector2]) = "gb_packed_vector2_read";
+    priv fn packed_vector3_from_slice(@ptr mut packed: [u64], values: [Vector3]) = "gb_packed_vector3_from_slice";
+    priv fn packed_vector3_read(@ptr packed: [u64], mut values: [Vector3]) = "gb_packed_vector3_read";
+    priv fn packed_vector4_from_slice(@ptr mut packed: [u64], values: [Vector4]) = "gb_packed_vector4_from_slice";
+    priv fn packed_vector4_read(@ptr packed: [u64], mut values: [Vector4]) = "gb_packed_vector4_read";
+    priv fn packed_color_from_slice(@ptr mut packed: [u64], values: [Color]) = "gb_packed_color_from_slice";
+    priv fn packed_color_read(@ptr packed: [u64], mut values: [Color]) = "gb_packed_color_read";
+    priv fn argument_copy(kind: u32, args: u64, index: u64, @ptr mut value: [u64]) = "gb_argument_copy";
+    priv fn argument_ref(args: u64, index: u64) -> u64 = "gb_argument_ref";
+    priv fn return_move(kind: u32, ret: u64, @ptr mut value: [u64]) = "gb_return_move";
+    priv fn return_ref(ret: u64, object: u64) = "gb_return_ref";
+    priv fn copy(kind: u32, @ptr mut target: [u64], @ptr source: [u64]) = "gb_copy";
+    priv fn destroy(kind: u32, @ptr mut value: [u64]) = "gb_destroy";
+    priv fn variant_from_type(kind: u32, @ptr mut variant: [u64], @ptr mut value: [u64]) = "gb_variant_from_type";
+    priv fn type_from_variant(kind: u32, @ptr mut value: [u64], @ptr variant: [u64]) = "gb_type_from_variant";
+    priv fn utility_function(slot: u32, name: [u8], hash: i64) -> u64 = "gb_utility_function";
+    priv fn utility_call(function: u64, @ptr mut ret: [u64], @ptr args: [u64], offsets: [u32]) = "gb_utility_call";
+}
+
+pub bundle Engine = { Core, Interface, Builtin, Classes }

@@ -1,0 +1,17 @@
+AnimationPlayer
+Area2D
+AudioStreamPlayer
+Button
+Camera2D
+Camera3D
+CharacterBody2D
+CharacterBody3D
+CollisionShape2D
+Control
+Label
+MeshInstance3D
+Node
+Node2D
+Node3D
+Sprite2D
+Timer
